@@ -1,6 +1,8 @@
 import { v2 as cloudinary } from "cloudinary";
 import jwt from "jsonwebtoken";
 import { Readable } from "stream";
+import fs from 'fs';
+import path from 'path';
 import {
   deleteUserByEmail,
   getUserByEmail,
@@ -9,6 +11,12 @@ import {
   userModel,
 } from "../models/userModel.js";
 import { pointsModel } from "../models/pointsModel.js";
+
+import { fileURLToPath } from 'url';
+
+// Polyfill for __dirname in ES modules
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 // Helper function to generate JWT token
 const generateToken = (user) => {
@@ -568,6 +576,85 @@ export const getAllManagers = async (req, res) => {
       currentPage: page,
       totalPages: Math.ceil(total / limit),
       totalManagers: total,
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+export const getAllUsersXadminNmanager = async (req, res) => {
+  try {
+    
+    const users = await userModel
+      .find({ manager: false, admin: false })
+      .sort({ createdAt: 1 })
+
+    const total = await userModel.countDocuments({ manager: false, admin: false });
+
+    res.status(200).json({
+      users,
+      totalUsers: total,
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+
+export const exportUsersToTextFile = async (req, res) => {
+  try {
+    // Fetch all users excluding managers and admins (no pagination for full export)
+    // Select all fields except sensitive ones like password (adjust as needed)
+    const users = await userModel
+      .find({ manager: false, admin: false })
+      .select('-password -__v') // Exclude password and version field; remove this to get truly all fields
+      .sort({ createdAt: 1 });
+
+    console.log("🚀 ~ exportUsersToTextFile ~ users:", users);
+
+    // Prepare CSV content (better for multiple fields; use comma-separated values)
+    // Header row
+    const headers = Object.keys(users[0] || {}).join(',');
+    const csvContent = [
+      headers,
+      ...users.map(user => Object.values(user).map(value => `"${value}"`).join(','))
+    ].join('\n');
+
+    // Alternative: If you want plain text (tab-separated for readability)
+    const textContent = users.map(user => 
+      Object.entries(user).map(([key, value]) => `${key}: ${value}`).join('\t')
+    ).join('\n');
+
+    // Define file path (e.g., in a exports folder)
+    const fileName = `users_export_${new Date().toISOString().split('T')[0]}.csv`; // Changed to .csv for multi-field export
+    const filePath = path.join(__dirname, 'exports', fileName); // Adjust path as needed
+
+    // Ensure exports directory exists
+    const dir = path.dirname(filePath);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+
+    // Write to file
+    fs.writeFileSync(filePath, textContent, 'utf8');
+
+    // For API response, you could send the file path or even stream the file
+    // res.status(200).json({
+    //   message: 'Users exported successfully',
+    //   filePath: filePath,
+    //   totalUsers: users.length,
+    // });
+    res.status(200).json({
+      users: users
+    });
+
+    // Optional: If you want to download the file directly in the response
+    res.download(filePath, fileName, (err) => {
+      if (err) {
+        res.status(500).json({ error: err.message });
+      }
+      // Delete file after download if desired
+      // fs.unlinkSync(filePath);
     });
   } catch (error) {
     res.status(500).json({ error: error.message });
