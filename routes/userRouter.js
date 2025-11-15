@@ -39,7 +39,7 @@ router.post("/check-nameandphoneandemail", searchUserByNameAndPhoneAndEmail);
 router.post("/resetpassword", resetPassword);
 router.get("/check-telegram/:telegramId", checkTelegramExists);
 // router.get("/users", authenticate, authorizeAdminorManager, getAllUsers); // Get all users
-router.get("/users", authorizeAdminorManager, exportUsersToTextFile); // Get all users
+router.get("/users", authenticate, authorizeAdminorManager, exportUsersToTextFile); // Get all users
 router.get("/managers", authenticate, getAllManagers); // Get all users
 router.get("/managersref", authenticate, getAllManagersReferrals); // Get all users
 router.get("/managerref", authenticate, getManagersReferral); // Get all users
