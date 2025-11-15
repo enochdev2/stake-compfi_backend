@@ -22,7 +22,6 @@ import {
   searchUserByNameAndPhoneAndEmail,
   resetPassword,
   getReferralListByAdmin,
-  exportUsersToTextFile,
 } from "../controllers/userController.js";
 import multer from 'multer';
 
