@@ -449,6 +449,10 @@ export const logoutUser = (req, res) => {
 // Get all users
 export const getAllUsers = async (req, res) => {
   try {
+    const page = parseInt(req.query.page) || 1;
+    const limit = 10;
+    const skip = (page - 1) * limit;
+
     const users = await userModel
       .find()
       .select("-password -__v")
@@ -457,8 +461,18 @@ export const getAllUsers = async (req, res) => {
         model: "Points",
         select: "points totalPoints lastClaimed", // exclude unwanted fields
       })
-      .sort({ createdAt: -1 });
-    res.status(200).json(users);
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit);
+
+    const total = await userModel.countDocuments();
+
+    res.status(200).json({
+      users,
+      currentPage: page,
+      totalPages: Math.ceil(total / limit),
+      totalUsers: total,
+    });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
