@@ -447,6 +447,38 @@ export const logoutUser = (req, res) => {
 };
 
 // Get all users
+export const getAllNotVerifiedUsers = async (req, res) => {
+  try {
+    const page = parseInt(req.query.page) || 1;
+    const limit = 10;
+    const skip = (page - 1) * limit;
+
+    const users = await userModel
+      .find({ isVerified: false }) // Filter for unverified users
+      .select("-password -__v")
+      .populate({
+        path: "points",
+        model: "Points",
+        select: "points totalPoints lastClaimed", // exclude unwanted fields
+      })
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit);
+
+    const total = await userModel.countDocuments({ isVerified: false }); // Count only unverified
+
+    res.status(200).json({
+      users,
+      currentPage: page,
+      totalPages: Math.ceil(total / limit),
+      totalUsers: total,
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+
 export const getAllUsers = async (req, res) => {
   try {
     const page = parseInt(req.query.page) || 1;
