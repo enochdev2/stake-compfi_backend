@@ -1,8 +1,8 @@
 import { v2 as cloudinary } from "cloudinary";
 import jwt from "jsonwebtoken";
 import { Readable } from "stream";
-import fs from 'fs';
-import path from 'path';
+import fs from "fs";
+import path from "path";
 import {
   deleteUserByEmail,
   getUserByEmail,
@@ -12,7 +12,7 @@ import {
 } from "../models/userModel.js";
 import { pointsModel } from "../models/pointsModel.js";
 
-import { fileURLToPath } from 'url';
+import { fileURLToPath } from "url";
 
 // Polyfill for __dirname in ES modules
 const __filename = fileURLToPath(import.meta.url);
@@ -478,7 +478,6 @@ export const getAllNotVerifiedUsers = async (req, res) => {
   }
 };
 
-
 export const getAllUsers = async (req, res) => {
   try {
     const page = parseInt(req.query.page) || 1;
@@ -630,12 +629,14 @@ export const getAllManagers = async (req, res) => {
 
 export const getAllUsersXadminNmanager = async (req, res) => {
   try {
-    
     const users = await userModel
       .find({ manager: false, admin: false })
-      .sort({ createdAt: 1 })
+      .sort({ createdAt: 1 });
 
-    const total = await userModel.countDocuments({ manager: false, admin: false });
+    const total = await userModel.countDocuments({
+      manager: false,
+      admin: false,
+    });
 
     res.status(200).json({
       users,
@@ -645,7 +646,6 @@ export const getAllUsersXadminNmanager = async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 };
-
 
 // export const exportUsersToTextFile = async (req, res) => {
 //   try {
@@ -667,7 +667,7 @@ export const getAllUsersXadminNmanager = async (req, res) => {
 //     ].join('\n');
 
 //     // Alternative: If you want plain text (tab-separated for readability)
-//     const textContent = users.map(user => 
+//     const textContent = users.map(user =>
 //       Object.entries(user).map(([key, value]) => `${key}: ${value}`).join('\t')
 //     ).join('\n');
 
@@ -929,6 +929,31 @@ export const updateUserProfile = async (req, res) => {
   } catch (error) {
     console.log("🚀 ~ updateUserProfile ~ error:", error);
     return res.status(400).json({ error: error.message });
+  }
+};
+
+export const approveUserProfile = async (req, res) => {
+  try {
+    const { email } = req.params;
+    const { userId, admin, manager } = req.user; // Get userId and admin from the token
+
+    // Check if the logged-in user is either the user themselves or an admin
+    if (email !== req.user.email && !admin && !manager) {
+      return res
+        .status(403)
+        .json({ error: "You do not have permission to delete this profile" });
+    }
+
+    const user = await updateUserByEmail(email, req.body, true);
+    console.log("🚀 ~ approveUserProfile ~ user:", user)
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+    const { password: _, ...userData } = user.toObject();
+    res.status(200).json(userData);
+  } catch (error) {
+    console.log("🚀 ~ approveUserProfile ~ error:", error)
+    return res.status(500).json({ error: error.message });
   }
 };
 
