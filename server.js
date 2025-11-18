@@ -26,6 +26,8 @@ const corsOptions = {
     "http://localhost:5173",
     "https://stake-compfi.vercel.app",
     "https://stake-compfi.vercel.app/",
+    "https://www.stake-compfi.com",
+    "https://stake-compfi.com",
   ],
   credentials: true,
   methods: ["GET", "HEAD", "PUT", "PATCH", "POST", "DELETE"],
