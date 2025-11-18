@@ -24,7 +24,7 @@ connectDB();
 const corsOptions = {
   origin: [
     "http://localhost:5173",
-    "https://stake-compfi.vercel.app/",
+    "https://stake-compfi.vercel.app",
     "https://stake-compfi.vercel.app/",
   ],
   credentials: true,
