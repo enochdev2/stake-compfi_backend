@@ -407,7 +407,7 @@ export const loginUser = async (req, res) => {
     // Check if password is correct
     const isMatch = await user.comparePassword(password);
     if (!isMatch) {
-      return res.status(400).json({ message: "Invalid credentials" });
+      return res.status(400).json({ message: "The email or password is incorrect." });
     }
 
     // Generate JWT token
