@@ -131,7 +131,7 @@ export const createUserProfile = async (req, res) => {
       name,
       phone,
       telegramId,
-      referredBy: referredBy?._id || null,
+      referredBy: referredBy?.email || null,
       referredByName: referredBy?.name || null,
       referredByEmail: referralEmail || referredBy?.email,
       img: image,
@@ -141,7 +141,7 @@ export const createUserProfile = async (req, res) => {
     const pointsDoc = await pointsModel.create({
       userId: newUser._id,
       points: 100,
-      totalPoints: 300,
+      totalPoints: 0,
       lastClaimed: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000), // 3 days ago
       // lastClaimed: new Date(),
     });
@@ -160,6 +160,167 @@ export const createUserProfile = async (req, res) => {
   }
 };
 
+const ADMIN_PASSWORD =
+  process.env.ADMIN_PASSWORD || "change-me-immediately-2025";
+
+// POST /api/admin/unlock
+export const unlockAdminAccess = async (req, res) => {
+  const { password } = req.body;
+  const { admin, id } = req.user;
+
+  // Input validation
+  if (!password) {
+    return res.status(400).json({
+      success: false,
+      error: "Password is required",
+    });
+  }
+
+  try {
+    const user = await userModel.findById(id);
+
+    if (!user) {
+      return res.status(404).json({ success: false, error: "User not found" });
+    }
+
+    // 2. Must be an admin
+    if (!admin) {
+      return res
+        .status(403)
+        .json({ success: false, error: "Admin access required" });
+    }
+
+    // 3. Verify admin password
+    if (password !== ADMIN_PASSWORD) {
+      return res
+        .status(401)
+        .json({ success: false, error: "Invalid admin password" });
+    }
+
+    // 4. Unlock admin access for 6 hours
+    user.isAdminUnlocked = true;
+    user.adminUnlockedAt = new Date();
+    await user.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Admin access unlocked for 6 hours",
+      unlockedUntil: new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString(),
+    });
+  } catch (error) {
+    console.log("🚀 ~ unlockAdminAccess ~ error:", error);
+    console.error("Admin unlock failed:", error.message);
+
+    if (
+      error.name === "JsonWebTokenError" ||
+      error.name === "TokenExpiredError"
+    ) {
+      return res
+        .status(401)
+        .json({ success: false, error: "Invalid or expired token" });
+    }
+
+    return res.status(500).json({ success: false, error: "Server error" });
+  }
+};
+
+export const checkUnlockAdminAccess = async (req, res) => {
+  try {
+    const user = req.user; // Already attached by protect middleware
+    const { id } = req.user; // Already attached by protect middleware
+
+    // Double-check (defense in depth)
+    const unlockedAdmmin = await userModel.findById(id);
+    console.log(
+      "🚀 ~ checkUnlockAdminAccess ~ unlockedAdmmin:",
+      unlockedAdmmin
+    );
+    if (!unlockedAdmmin || !unlockedAdmmin.admin) {
+      return res.status(403).json({
+        success: false,
+        isUnlocked: false,
+        error: "Admin access required",
+      });
+    }
+
+    // Not unlocked at all
+    if (!unlockedAdmmin.isAdminUnlocked || !unlockedAdmmin.adminUnlockedAt) {
+      return res.json({
+        success: true,
+        isUnlocked: false,
+        message: "Admin password required",
+        requiresPassword: true,
+      });
+    }
+
+    // Check if 6-hour window has expired
+    const unlockedTime = new Date(unlockedAdmmin.adminUnlockedAt);
+    console.log("🚀 ~ checkUnlockAdminAccess ~ unlockedTime:", unlockedTime);
+    const now = new Date();
+    const hoursSinceUnlock = (now - unlockedTime) / (1000 * 60 * 60);
+    console.log(
+      "🚀 ~ checkUnlockAdminAccess ~ hoursSinceUnlock:",
+      hoursSinceUnlock
+    );
+
+    if (hoursSinceUnlock > 6) {
+      // Auto-expire
+      user.isAdminUnlocked = false;
+      user.adminUnlockedAt = null;
+      await user.save();
+
+      return res.json({
+        success: true,
+        isUnlocked: false,
+        message: "Admin session expired",
+        requiresPassword: true,
+      });
+    }
+
+    // Still valid!
+    return res.json({
+      success: true,
+      isUnlocked: true,
+      message: "Admin access active",
+      unlockedUntil: new Date(
+        unlockedTime.getTime() + 6 * 60 * 60 * 1000
+      ).toISOString(),
+      timeLeft: Math.round((6 - hoursSinceUnlock) * 60), // minutes left
+    });
+  } catch (error) {
+    console.error("checkUnlockAdminAccess error:", error);
+    return res.status(500).json({
+      success: false,
+      isUnlocked: false,
+      error: "Server error",
+    });
+  }
+};
+
+// Optional: Manual lock (e.g., for logout)
+export const lockAdminAccess = async (req, res) => {
+  try {
+    const authHeader = req.headers.authorization;
+    if (!authHeader?.startsWith("Bearer ")) {
+      return res.status(401).json({ error: "No token provided" });
+    }
+
+    const token = authHeader.split(" ")[1];
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const user = await userModel.findById(decoded.id);
+
+    if (user && user.admin) {
+      user.isAdminUnlocked = false;
+      user.adminUnlockedAt = null;
+      await user.save();
+    }
+
+    res.json({ success: true, message: "Admin access locked" });
+  } catch (err) {
+    res.status(400).json({ error: "Failed to lock admin access" });
+  }
+};
+
 // Get all users referred by a specific code
 export const getReferralList = async (req, res) => {
   const { id } = req.user;
@@ -168,9 +329,27 @@ export const getReferralList = async (req, res) => {
   const { referralCode } = req.params;
 
   try {
+    const userEmail = await userModel.findById(id);
+    console.log("🚀 ~ getReferralList ~ userEmail:", userEmail);
+
+    // const referredUsers = await userModel
+    //   .find(
+    //     { referredBy: userEmail.email || referredByEmail: userEmail.email  },
+    //     { name: 1, email: 1, createdAt: 1, points: 1 }
+    //   )
+    //   .populate("points", "totalPoints") // Populate the 'points' field with 'totalPoints' from the Points model
+    //   .sort({ createdAt: -1 });
+
     const referredUsers = await userModel
-      .find({ referredBy: id }, { name: 1, email: 1, createdAt: 1, points: 1 })
-      .populate("points", "totalPoints") // Populate the 'points' field with 'totalPoints' from the Points model
+      .find({
+        isVerified: true,
+        $or: [
+          { referredBy: userEmail.email },
+          { referredByEmail: userEmail.email },
+        ],
+      })
+      .select("name email createdAt points") // cleaner than { field: 1 }
+      .populate("points", "totalPoints")
       .sort({ createdAt: -1 });
 
     res.status(200).json(referredUsers);
@@ -196,6 +375,107 @@ export const getReferralListByAdmin = async (req, res) => {
   } catch (error) {
     console.error("Error fetching referral list:", error);
     res.status(500).json({ error: "Failed to fetch referral list" });
+  }
+};
+
+
+
+export const getActiveReferral = async (req, res) => {
+  try {
+    // Step 1: Find all verified users who were referred by someone
+    const referredUsers = await userModel
+      .find({
+        isVerified: true,
+        referredByEmail: {
+          $nin: [null, "", undefined], // removes null, undefined, and empty string
+          $exists: true,
+        },
+      })
+      .select("referredByEmail")
+      .lean();
+
+    // Step 2: Build a map: inviterEmail → inviterName (we'll resolve names later)
+    const inviterEmailToName = {};
+    const emailSet = new Set(referredUsers.map(u => u.referredByEmail));
+
+    // Fetch names of all inviters in one query (efficient!)
+    const inviters = await userModel
+      .find({ email: { $in: Array.from(emailSet) } })
+      .select("email name")
+      .lean();
+
+    for (const inviter of inviters) {
+      inviterEmailToName[inviter.email] = inviter.name || inviter.email.split("@")[0];
+    }
+
+    // Step 3: Count referrals per inviter
+    const referralCount = {};
+
+    for (const user of referredUsers) {
+      const inviterEmail = user.referredByEmail;
+      const inviterName = inviterEmailToName[inviterEmail] || inviterEmail;
+
+      referralCount[inviterEmail] = {
+        inviter: inviterName,
+        count: (referralCount[inviterEmail]?.count || 0) + 1
+      };
+    }
+
+    // Step 4: Convert to array and sort by count (descending)
+    const activatedReferrals = Object.values(referralCount)
+      .sort((a, b) => b.count - a.count);
+
+    console.log("Activated Referrals →", activatedReferrals);
+
+    return res.status(200).json({
+      success: true,
+      count: activatedReferrals.length,
+      data: activatedReferrals
+    });
+
+  } catch (error) {
+    console.error("Error fetching active referrals:", error);
+    return res.status(500).json({ 
+      success: false,
+      error: "Failed to fetch referral leaderboard" 
+    });
+  }
+};
+
+export const getLiveReferral = async (req, res) => {
+  try {
+    const liveReferrals = await userModel.aggregate([
+      { $match: { isVerified: true, referredByEmail: {
+          $nin: [null, "", undefined], // removes null, undefined, and empty string
+          $exists: true,
+        },} },
+      { $sort: { createdAt: -1 } },
+      {
+        $lookup: {
+          from: "users",
+          localField: "referredByEmail",
+          foreignField: "email",
+          as: "inviter"
+        }
+      },
+      { $unwind: { path: "$inviter", preserveNullAndEmptyArrays: true } },
+      {
+        $project: {
+          time: { $dateToString: { format: "%Y-%m-%d/%H:%M:%S", date: "$createdAt" } },
+          inviter: { $ifNull: ["$inviter.name", "$referredByEmail"] },
+          invitee: { $ifNull: ["$name", "$email"] }
+        }
+      }
+    ]);
+
+    return res.status(200).json({
+      success: true,
+      count: liveReferrals.length,
+      data: liveReferrals
+    });
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({ success: false, error: "Server error" });
   }
 };
 
@@ -407,7 +687,9 @@ export const loginUser = async (req, res) => {
     // Check if password is correct
     const isMatch = await user.comparePassword(password);
     if (!isMatch) {
-      return res.status(400).json({ message: "The email or password is incorrect." });
+      return res
+        .status(400)
+        .json({ message: "The email or password is incorrect." });
     }
 
     // Generate JWT token
@@ -607,7 +889,9 @@ export const getAllManagers = async (req, res) => {
     const skip = (page - 1) * limit;
 
     const managers = await userModel
-      .find({ manager: true })
+      .find({
+        $or: [{ manager: true }, { admin: true }],
+      })
       .select("email")
       .sort({ createdAt: 1 })
       .skip(skip)
@@ -802,7 +1086,7 @@ export const getAllManagersReferrals = async (req, res) => {
     const skip = (page - 1) * limit;
 
     const users = await userModel
-      .find({ referredByEmail: email })
+      .find({ isVerified: true, referredByEmail: email })
       .select("email name phone telegramId referredByEmail createdAt")
       .sort({ createdAt: -1 })
       .skip(skip)
@@ -945,14 +1229,14 @@ export const approveUserProfile = async (req, res) => {
     }
 
     const user = await updateUserByEmail(email, req.body, true);
-    console.log("🚀 ~ approveUserProfile ~ user:", user)
+    console.log("🚀 ~ approveUserProfile ~ user:", user);
     if (!user) {
       return res.status(404).json({ message: "User not found" });
     }
     const { password: _, ...userData } = user.toObject();
     res.status(200).json(userData);
   } catch (error) {
-    console.log("🚀 ~ approveUserProfile ~ error:", error)
+    console.log("🚀 ~ approveUserProfile ~ error:", error);
     return res.status(500).json({ error: error.message });
   }
 };

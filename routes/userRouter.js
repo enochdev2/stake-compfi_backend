@@ -24,6 +24,10 @@ import {
   getReferralListByAdmin,
   getAllNotVerifiedUsers,
   approveUserProfile,
+  unlockAdminAccess,
+  checkUnlockAdminAccess,
+  getActiveReferral,
+  getLiveReferral,
 } from "../controllers/userController.js";
 import multer from 'multer';
 
@@ -42,8 +46,12 @@ router.get("/check-telegram/:telegramId", checkTelegramExists);
 router.get("/users", authenticate, authorizeAdminorManager, getAllUsers); // Get all users
 router.get("/users/isverified", authenticate, authorizeAdminorManager, getAllNotVerifiedUsers); // Get all users
 router.get("/managers", authenticate, getAllManagers); // Get all users
+router.post("/admin/unlock", authenticate, authorizeAdminorManager, unlockAdminAccess);
+router.get("/admin/checkunlock", authenticate, authorizeAdminorManager, checkUnlockAdminAccess);
 router.get("/managersref", authenticate, getAllManagersReferrals); // Get all users
 router.get("/managerref", authenticate, getManagersReferral); // Get all users
+router.get("/activeref", authenticate, getActiveReferral); // Get all users
+router.get("/liveref", authenticate, getLiveReferral); // Get all users
 router.get("/totalUsers", authenticate, authorizeAdminorManager, getTotalUsers); // Get all users
 router.get("/users/:email", authenticate, getUserProfile); // Get user by nickname
 router.put("/users/:email", authenticate, authorizeAdminorManager, updateUserProfile); // Update user profile

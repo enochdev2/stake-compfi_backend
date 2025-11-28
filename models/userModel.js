@@ -36,6 +36,8 @@ const userSchema = new Schema(
       type: Boolean,
       default: false, // Assume users are not admins by default
     },
+    isAdminUnlocked: { type: Boolean, default: false },
+    adminUnlockedAt: { type: Date }, // When it was unlocked
     manager: {
       type: Boolean,
       default: false, // Assume users are not admins by default
