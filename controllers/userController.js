@@ -236,7 +236,9 @@ export const checkUnlockAdminAccess = async (req, res) => {
       "🚀 ~ checkUnlockAdminAccess ~ unlockedAdmmin:",
       unlockedAdmmin
     );
-    if (!unlockedAdmmin || !unlockedAdmmin.admin) {
+
+    const isAuthorized = unlockedAdmmin.admin || unlockedAdmmin.manager;
+    if (!unlockedAdmmin || !isAuthorized) {
       return res.status(403).json({
         success: false,
         isUnlocked: false,
