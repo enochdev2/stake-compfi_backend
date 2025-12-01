@@ -166,7 +166,7 @@ const ADMIN_PASSWORD =
 // POST /api/admin/unlock
 export const unlockAdminAccess = async (req, res) => {
   const { password } = req.body;
-  const { admin, id } = req.user;
+  const { admin, manager, id } = req.user;
 
   // Input validation
   if (!password) {
@@ -184,7 +184,7 @@ export const unlockAdminAccess = async (req, res) => {
     }
 
     // 2. Must be an admin
-    if (!admin) {
+    if (!admin || !manager) {
       return res
         .status(403)
         .json({ success: false, error: "Admin access required" });
