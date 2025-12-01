@@ -11,6 +11,7 @@ import {
   userModel,
 } from "../models/userModel.js";
 import { pointsModel } from "../models/pointsModel.js";
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "1z2x3c4v5b*23";
 
 import { fileURLToPath } from "url";
 
@@ -160,10 +161,6 @@ export const createUserProfile = async (req, res) => {
   }
 };
 
-const ADMIN_PASSWORD =
-  process.env.ADMIN_PASSWORD || "change-me-immediately-2025";
-
-// POST /api/admin/unlock
 export const unlockAdminAccess = async (req, res) => {
   const { password } = req.body;
   const { admin, manager, id } = req.user;
@@ -183,14 +180,18 @@ export const unlockAdminAccess = async (req, res) => {
       return res.status(404).json({ success: false, error: "User not found" });
     }
 
+    const isAuthorized = admin || manager;
+
     // 2. Must be an admin
-    if (!admin || !manager) {
+    if (!isAuthorized) {
       return res
         .status(403)
         .json({ success: false, error: "Admin access required" });
     }
 
     // 3. Verify admin password
+    console.log("🚀 ~ unlockAdminAccess ~ password:", password, ADMIN_PASSWORD);
+    console.log("🚀 ~ unlockAdminAccess ~ ADMIN_PASSWORD:", ADMIN_PASSWORD);
     if (password !== ADMIN_PASSWORD) {
       return res
         .status(401)
@@ -378,8 +379,6 @@ export const getReferralListByAdmin = async (req, res) => {
   }
 };
 
-
-
 export const getActiveReferral = async (req, res) => {
   try {
     // Step 1: Find all verified users who were referred by someone
@@ -396,7 +395,7 @@ export const getActiveReferral = async (req, res) => {
 
     // Step 2: Build a map: inviterEmail → inviterName (we'll resolve names later)
     const inviterEmailToName = {};
-    const emailSet = new Set(referredUsers.map(u => u.referredByEmail));
+    const emailSet = new Set(referredUsers.map((u) => u.referredByEmail));
 
     // Fetch names of all inviters in one query (efficient!)
     const inviters = await userModel
@@ -405,7 +404,8 @@ export const getActiveReferral = async (req, res) => {
       .lean();
 
     for (const inviter of inviters) {
-      inviterEmailToName[inviter.email] = inviter.name || inviter.email.split("@")[0];
+      inviterEmailToName[inviter.email] =
+        inviter.name || inviter.email.split("@")[0];
     }
 
     // Step 3: Count referrals per inviter
@@ -417,27 +417,27 @@ export const getActiveReferral = async (req, res) => {
 
       referralCount[inviterEmail] = {
         inviter: inviterName,
-        count: (referralCount[inviterEmail]?.count || 0) + 1
+        count: (referralCount[inviterEmail]?.count || 0) + 1,
       };
     }
 
     // Step 4: Convert to array and sort by count (descending)
-    const activatedReferrals = Object.values(referralCount)
-      .sort((a, b) => b.count - a.count);
+    const activatedReferrals = Object.values(referralCount).sort(
+      (a, b) => b.count - a.count
+    );
 
     console.log("Activated Referrals →", activatedReferrals);
 
     return res.status(200).json({
       success: true,
       count: activatedReferrals.length,
-      data: activatedReferrals
+      data: activatedReferrals,
     });
-
   } catch (error) {
     console.error("Error fetching active referrals:", error);
-    return res.status(500).json({ 
+    return res.status(500).json({
       success: false,
-      error: "Failed to fetch referral leaderboard" 
+      error: "Failed to fetch referral leaderboard",
     });
   }
 };
@@ -445,33 +445,40 @@ export const getActiveReferral = async (req, res) => {
 export const getLiveReferral = async (req, res) => {
   try {
     const liveReferrals = await userModel.aggregate([
-      { $match: { isVerified: true, referredByEmail: {
-          $nin: [null, "", undefined], // removes null, undefined, and empty string
-          $exists: true,
-        },} },
+      {
+        $match: {
+          isVerified: true,
+          referredByEmail: {
+            $nin: [null, "", undefined], // removes null, undefined, and empty string
+            $exists: true,
+          },
+        },
+      },
       { $sort: { createdAt: -1 } },
       {
         $lookup: {
           from: "users",
           localField: "referredByEmail",
           foreignField: "email",
-          as: "inviter"
-        }
+          as: "inviter",
+        },
       },
       { $unwind: { path: "$inviter", preserveNullAndEmptyArrays: true } },
       {
         $project: {
-          time: { $dateToString: { format: "%Y-%m-%d/%H:%M:%S", date: "$createdAt" } },
+          time: {
+            $dateToString: { format: "%Y-%m-%d/%H:%M:%S", date: "$createdAt" },
+          },
           inviter: { $ifNull: ["$inviter.name", "$referredByEmail"] },
-          invitee: { $ifNull: ["$name", "$email"] }
-        }
-      }
+          invitee: { $ifNull: ["$name", "$email"] },
+        },
+      },
     ]);
 
     return res.status(200).json({
       success: true,
       count: liveReferrals.length,
-      data: liveReferrals
+      data: liveReferrals,
     });
   } catch (error) {
     console.error(error);
