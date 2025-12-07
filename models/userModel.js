@@ -31,6 +31,8 @@ const userSchema = new Schema(
       type: String,
       required: true,
     },
+
+    // Admin & access control fields
     isVerified: { type: Boolean, default: false },
     admin: {
       type: Boolean,
@@ -42,6 +44,18 @@ const userSchema = new Schema(
       type: Boolean,
       default: false, // Assume users are not admins by default
     },
+
+    // Registration Info
+    registration_ip: {
+      type: String,
+      trim: true,
+      required: false,
+    },
+    registration_date: {
+      type: Date,
+      default: Date.now,
+    },
+
     // Referral system fields
     referralCode: {
       type: String,
@@ -51,15 +65,89 @@ const userSchema = new Schema(
       type: String,
       default: null,
     },
+
     referredByName: {
       type: String,
       default: null,
     },
+
     referredByEmail: {
       type: String,
       default: null,
     },
+
     points: { type: mongoose.Schema.Types.ObjectId, ref: "Points" },
+
+    // === NEW: Financial Profile Survey Fields ===
+    occupation: {
+      type: String,
+      enum: [
+        "employee",
+        "self-employed",
+        "student",
+        "retired",
+        "unemployed",
+        "other",
+      ],
+      default: null,
+    },
+
+    occupationOther: { type: String, default: null },
+
+    annualIncome: {
+      type: String,
+      enum: ["below-30m", "30m-50m", "50m-100m", "100m-200m", "above-200m"],
+      default: null,
+    },
+
+    sourceOfFunds: {
+      type: [String], // Array of strings
+      default: [],
+      validate: {
+        validator: function (arr) {
+          const validSources = [
+            "Salary",
+            "급여",
+            "Business income",
+            "사업 소득",
+            "Investment income (stocks, crypto, etc.)",
+            "투자 수익 (주식, 코인 등)",
+            "Inheritance / Gift",
+            "상속 / 증여",
+            "Real estate income",
+            "부동산 수익",
+            "Other",
+            "기타 (직접 입력)",
+          ];
+          return arr.every((item) => validSources.includes(item));
+        },
+        message: "Invalid source of funds selected",
+      },
+      // validate: {
+      //   validator: function (arr) {
+      //     const validSources = [
+      //       "Salary",
+      //       "Investment income (stocks, crypto, etc.)",
+      //       "Business income",
+      //       "Inheritance",
+      //       "Other",
+      //     ];
+      //     return arr.every((item) => validSources.includes(item));
+      //   },
+      //   message: "Invalid source of funds selected",
+      // },
+    },
+    sourceOfFundsOther: { type: String, default: null },
+
+    // Optional: Track when financial profile was completed
+    financialProfileCompleted: {
+      type: Boolean,
+      default: false,
+    },
+    financialProfileCompletedAt: {
+      type: Date,
+      default: null,
+    },
   },
   { timestamps: true }
 );
@@ -105,4 +193,3 @@ export const deleteUserByEmail = (email) =>
 
 export const updateUserByEmail = (email, values, newOption = true) =>
   userModel.findOneAndUpdate({ email }, values, { new: newOption });
- 

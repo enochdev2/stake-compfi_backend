@@ -28,6 +28,8 @@ import {
   checkUnlockAdminAccess,
   getActiveReferral,
   getLiveReferral,
+  submitFinancialSurvey,
+  getSurveyStatus,
 } from "../controllers/userController.js";
 import multer from 'multer';
 
@@ -38,6 +40,8 @@ const router = express.Router();
 
 router.post("/users", createUserProfile); // Register new user
 router.post("/userscreated",authenticate, authorizeAdminorManager, createUserProfile); // Register new user
+router.get("/usersurvey", authenticate, getSurveyStatus); //  user
+
 router.get("/check-email/:email", checkEmailExists);
 router.post("/check-nameandphone", searchUserByNameAndPhone);
 router.post("/check-nameandphoneandemail", searchUserByNameAndPhoneAndEmail);
@@ -62,6 +66,7 @@ router.get("/:referralCode",  authenticate, getReferralList);
 router.get("/referralCode/:id", getReferralListByAdmin);
 router.put('/:userId/image', upload.single('file'), editUserImage);
 router.post("/login", loginUser); // Login user
+router.post("/survey", authenticate, submitFinancialSurvey); //  user
 router.post("/logout", logoutUser); // Logout user
 
 

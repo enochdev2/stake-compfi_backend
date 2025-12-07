@@ -45,7 +45,6 @@ export const createUserProfileBatch = async (userData) => {
     referralEmail,
     image,
   } = userData;
-  console.log("🚀 ~ createUserProfileBatch ~ email:", email);
 
   if (!email || !password || !phone || !name || !telegramId || !image) {
     throw new Error(
@@ -54,7 +53,6 @@ export const createUserProfileBatch = async (userData) => {
   }
 
   const existingUser = await getUserByEmail(email);
-  console.log("🚀 ~ createUserProfileBatch ~ existingUser:", existingUser);
   if (existingUser) {
     console.log(`User with email ${email} already exists. Skipping...`);
     return null;
@@ -85,7 +83,6 @@ export const createUserProfileBatch = async (userData) => {
   await newUser.save();
 
   const { password: _, ...userObj } = newUser.toObject();
-  console.log(`Created user: ${email}`);
   return userObj;
 };
 
@@ -101,7 +98,6 @@ export const createUserProfile = async (req, res) => {
       image,
       referralEmail,
     } = req.body;
-    console.log("🚀 ~ createUserProfile ~ referralEmail:", referralEmail);
 
     if (!email || !password || !phone || !name || !telegramId || !image) {
       res.status(400).json({
@@ -111,6 +107,21 @@ export const createUserProfile = async (req, res) => {
       return;
     }
 
+     // Get user's IP address (works behind proxies too)
+    const getIp = () => {
+      // Common headers used by proxies (Cloudflare, Nginx, etc.)
+      return (
+        req.headers["x-forwarded-for"]?.split(",")[0] ||
+        req.headers["x-real-ip"] ||
+        req.connection.remoteAddress ||
+        req.socket.remoteAddress ||
+        req.connection.socket?.remoteAddress ||
+        "unknown"
+      ).replace("::ffff:", ""); // Remove IPv6 prefix if present
+    };
+
+    const userIp = getIp();
+
     let referredBy;
 
     if (referralCode) {
@@ -119,7 +130,6 @@ export const createUserProfile = async (req, res) => {
 
     const existingUser = await getUserByEmail(email);
 
-    console.log("🚀 ~ createUserProfile ~ existingUser:", existingUser);
 
     if (existingUser) {
       res.status(400).json({ error: "User with this Email already exists." });
@@ -136,6 +146,8 @@ export const createUserProfile = async (req, res) => {
       referredByName: referredBy?.name || null,
       referredByEmail: referralEmail || referredBy?.email,
       img: image,
+      registration_ip: userIp,                    // IP saved here
+      // registration_date: new Date(),             // Optional: also save timestamp
     });
 
     // create points for this user
@@ -161,6 +173,9 @@ export const createUserProfile = async (req, res) => {
   }
 };
 
+
+
+// POST /api/admin/unlock
 export const unlockAdminAccess = async (req, res) => {
   const { password } = req.body;
   const { admin, manager, id } = req.user;
@@ -179,7 +194,6 @@ export const unlockAdminAccess = async (req, res) => {
     if (!user) {
       return res.status(404).json({ success: false, error: "User not found" });
     }
-
     const isAuthorized = admin || manager;
 
     // 2. Must be an admin
@@ -190,8 +204,6 @@ export const unlockAdminAccess = async (req, res) => {
     }
 
     // 3. Verify admin password
-    console.log("🚀 ~ unlockAdminAccess ~ password:", password, ADMIN_PASSWORD);
-    console.log("🚀 ~ unlockAdminAccess ~ ADMIN_PASSWORD:", ADMIN_PASSWORD);
     if (password !== ADMIN_PASSWORD) {
       return res
         .status(401)
@@ -232,10 +244,7 @@ export const checkUnlockAdminAccess = async (req, res) => {
 
     // Double-check (defense in depth)
     const unlockedAdmmin = await userModel.findById(id);
-    console.log(
-      "🚀 ~ checkUnlockAdminAccess ~ unlockedAdmmin:",
-      unlockedAdmmin
-    );
+    
 
     const isAuthorized = unlockedAdmmin.admin || unlockedAdmmin.manager;
     if (!unlockedAdmmin || !isAuthorized) {
@@ -258,13 +267,9 @@ export const checkUnlockAdminAccess = async (req, res) => {
 
     // Check if 6-hour window has expired
     const unlockedTime = new Date(unlockedAdmmin.adminUnlockedAt);
-    console.log("🚀 ~ checkUnlockAdminAccess ~ unlockedTime:", unlockedTime);
     const now = new Date();
     const hoursSinceUnlock = (now - unlockedTime) / (1000 * 60 * 60);
-    console.log(
-      "🚀 ~ checkUnlockAdminAccess ~ hoursSinceUnlock:",
-      hoursSinceUnlock
-    );
+    
 
     if (hoursSinceUnlock > 6) {
       // Auto-expire
@@ -327,13 +332,11 @@ export const lockAdminAccess = async (req, res) => {
 // Get all users referred by a specific code
 export const getReferralList = async (req, res) => {
   const { id } = req.user;
-  console.log("🚀 ~ getReferralList ~ userId:", id);
 
   const { referralCode } = req.params;
 
   try {
     const userEmail = await userModel.findById(id);
-    console.log("🚀 ~ getReferralList ~ userEmail:", userEmail);
 
     // const referredUsers = await userModel
     //   .find(
@@ -364,7 +367,6 @@ export const getReferralList = async (req, res) => {
 
 export const getReferralListByAdmin = async (req, res) => {
   const { id } = req.params;
-  console.log("🚀 ~ getReferralList ~ userId:", id);
 
   const { referralCode } = req.params;
 
@@ -380,6 +382,8 @@ export const getReferralListByAdmin = async (req, res) => {
     res.status(500).json({ error: "Failed to fetch referral list" });
   }
 };
+
+
 
 export const getActiveReferral = async (req, res) => {
   try {
@@ -397,7 +401,7 @@ export const getActiveReferral = async (req, res) => {
 
     // Step 2: Build a map: inviterEmail → inviterName (we'll resolve names later)
     const inviterEmailToName = {};
-    const emailSet = new Set(referredUsers.map((u) => u.referredByEmail));
+    const emailSet = new Set(referredUsers.map(u => u.referredByEmail));
 
     // Fetch names of all inviters in one query (efficient!)
     const inviters = await userModel
@@ -406,8 +410,7 @@ export const getActiveReferral = async (req, res) => {
       .lean();
 
     for (const inviter of inviters) {
-      inviterEmailToName[inviter.email] =
-        inviter.name || inviter.email.split("@")[0];
+      inviterEmailToName[inviter.email] = inviter.name || inviter.email.split("@")[0];
     }
 
     // Step 3: Count referrals per inviter
@@ -419,27 +422,26 @@ export const getActiveReferral = async (req, res) => {
 
       referralCount[inviterEmail] = {
         inviter: inviterName,
-        count: (referralCount[inviterEmail]?.count || 0) + 1,
+        count: (referralCount[inviterEmail]?.count || 0) + 1
       };
     }
 
     // Step 4: Convert to array and sort by count (descending)
-    const activatedReferrals = Object.values(referralCount).sort(
-      (a, b) => b.count - a.count
-    );
+    const activatedReferrals = Object.values(referralCount)
+      .sort((a, b) => b.count - a.count);
 
-    console.log("Activated Referrals →", activatedReferrals);
 
     return res.status(200).json({
       success: true,
       count: activatedReferrals.length,
-      data: activatedReferrals,
+      data: activatedReferrals
     });
+
   } catch (error) {
     console.error("Error fetching active referrals:", error);
-    return res.status(500).json({
+    return res.status(500).json({ 
       success: false,
-      error: "Failed to fetch referral leaderboard",
+      error: "Failed to fetch referral leaderboard" 
     });
   }
 };
@@ -447,40 +449,33 @@ export const getActiveReferral = async (req, res) => {
 export const getLiveReferral = async (req, res) => {
   try {
     const liveReferrals = await userModel.aggregate([
-      {
-        $match: {
-          isVerified: true,
-          referredByEmail: {
-            $nin: [null, "", undefined], // removes null, undefined, and empty string
-            $exists: true,
-          },
-        },
-      },
+      { $match: { isVerified: true, referredByEmail: {
+          $nin: [null, "", undefined], // removes null, undefined, and empty string
+          $exists: true,
+        },} },
       { $sort: { createdAt: -1 } },
       {
         $lookup: {
           from: "users",
           localField: "referredByEmail",
           foreignField: "email",
-          as: "inviter",
-        },
+          as: "inviter"
+        }
       },
       { $unwind: { path: "$inviter", preserveNullAndEmptyArrays: true } },
       {
         $project: {
-          time: {
-            $dateToString: { format: "%Y-%m-%d/%H:%M:%S", date: "$createdAt" },
-          },
+          time: { $dateToString: { format: "%Y-%m-%d/%H:%M:%S", date: "$createdAt" } },
           inviter: { $ifNull: ["$inviter.name", "$referredByEmail"] },
-          invitee: { $ifNull: ["$name", "$email"] },
-        },
-      },
+          invitee: { $ifNull: ["$name", "$email"] }
+        }
+      }
     ]);
 
     return res.status(200).json({
       success: true,
       count: liveReferrals.length,
-      data: liveReferrals,
+      data: liveReferrals
     });
   } catch (error) {
     console.error(error);
@@ -515,7 +510,6 @@ export const checkEmailExists = async (req, res) => {
 export const searchUserByNameAndPhone = async (req, res) => {
   try {
     const { name, phone } = req.body;
-    console.log("🚀 ~ searchUserByNameAndPhone ~ phone:", phone);
 
     if (!name || !phone) {
       res.status(400).json({
@@ -550,7 +544,6 @@ export const searchUserByNameAndPhone = async (req, res) => {
 export const searchUserByNameAndPhoneAndEmail = async (req, res) => {
   try {
     const { name, phone, email } = req.body;
-    console.log("🚀 ~ searchUserByNameAndPhone ~ phone:", phone);
 
     if (!name || !phone || !email) {
       res.status(400).json({
@@ -601,7 +594,6 @@ export const resetPassword = async (req, res) => {
     }
 
     const existingUser = await userModel.findOne({ email });
-    console.log("🚀 ~ resetPassword ~ existingUser:", existingUser);
 
     if (!existingUser) {
       res.status(404).json({ error: "No user found with this email." });
@@ -611,7 +603,6 @@ export const resetPassword = async (req, res) => {
     // Update the password (assuming your userModel schema auto-hashes it, e.g., via pre-save middleware with bcrypt)
     existingUser.password = newPassword;
     await existingUser.save();
-    console.log("🚀 ~ resetPassword ~ existingUser:", existingUser?.password);
 
     // Respond with success message (no sensitive data returned)
     res.status(200).json({ message: "Password reset successfully." });
@@ -893,7 +884,6 @@ export const getAllUsers = async (req, res) => {
 export const getAllManagers = async (req, res) => {
   try {
     const page = parseInt(req.query.page) || 1;
-    console.log("🚀 ~ getAllManagers ~ page:", page);
     const limit = 10;
     const skip = (page - 1) * limit;
 
@@ -905,7 +895,6 @@ export const getAllManagers = async (req, res) => {
       .sort({ createdAt: 1 })
       .skip(skip)
       .limit(limit);
-    console.log("🚀 ~ getAllManagers ~ managers:", managers);
 
     const total = await userModel.countDocuments({ manager: true });
 
@@ -940,65 +929,6 @@ export const getAllUsersXadminNmanager = async (req, res) => {
   }
 };
 
-// export const exportUsersToTextFile = async (req, res) => {
-//   try {
-//     // Fetch all users excluding managers and admins (no pagination for full export)
-//     // Select all fields except sensitive ones like password (adjust as needed)
-//     const users = await userModel
-//       .find({ manager: false, admin: false })
-//       .select('-password -__v') // Exclude password and version field; remove this to get truly all fields
-//       .sort({ createdAt: 1 });
-
-//     console.log("🚀 ~ exportUsersToTextFile ~ users:", users);
-
-//     // Prepare CSV content (better for multiple fields; use comma-separated values)
-//     // Header row
-//     const headers = Object.keys(users[0] || {}).join(',');
-//     const csvContent = [
-//       headers,
-//       ...users.map(user => Object.values(user).map(value => `"${value}"`).join(','))
-//     ].join('\n');
-
-//     // Alternative: If you want plain text (tab-separated for readability)
-//     const textContent = users.map(user =>
-//       Object.entries(user).map(([key, value]) => `${key}: ${value}`).join('\t')
-//     ).join('\n');
-
-//     // Define file path (e.g., in a exports folder)
-//     const fileName = `users_export_${new Date().toISOString().split('T')[0]}.csv`; // Changed to .csv for multi-field export
-//     const filePath = path.join(__dirname, 'exports', fileName); // Adjust path as needed
-
-//     // Ensure exports directory exists
-//     const dir = path.dirname(filePath);
-//     if (!fs.existsSync(dir)) {
-//       fs.mkdirSync(dir, { recursive: true });
-//     }
-
-//     // Write to file
-//     fs.writeFileSync(filePath, textContent, 'utf8');
-
-//     // For API response, you could send the file path or even stream the file
-//     // res.status(200).json({
-//     //   message: 'Users exported successfully',
-//     //   filePath: filePath,
-//     //   totalUsers: users.length,
-//     // });
-//     res.status(200).json({
-//       users: users
-//     });
-
-//     // Optional: If you want to download the file directly in the response
-//     res.download(filePath, fileName, (err) => {
-//       if (err) {
-//         res.status(500).json({ error: err.message });
-//       }
-//       // Delete file after download if desired
-//       // fs.unlinkSync(filePath);
-//     });
-//   } catch (error) {
-//     res.status(500).json({ error: error.message });
-//   }
-// };
 
 export const getAllManagersReferral = async (req, res) => {
   const email = req.user.email;
@@ -1013,7 +943,6 @@ export const getAllManagersReferral = async (req, res) => {
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit);
-    console.log("🚀 ~ getAllManagersReferral ~ users:", users);
 
     const total = await userModel.countDocuments();
 
@@ -1057,7 +986,6 @@ export const getManagersReferral = async (req, res) => {
       .skip(skip)
       .limit(limit);
 
-    console.log("🚀 ~ getAllManagersReferral ~ users:", users);
 
     const total = await userModel.countDocuments(filter); // CHANGED: Count with filter
 
@@ -1100,7 +1028,6 @@ export const getAllManagersReferrals = async (req, res) => {
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit);
-    console.log("🚀 ~ getAllManagersReferrals ~ users:", users);
 
     const total = await userModel.countDocuments({ referredByEmail: email });
 
@@ -1198,7 +1125,6 @@ export const updateUserProfile = async (req, res) => {
     const { manager } = req.user; // Access the admin status from the decoded token
     const nick = req.user.email;
 
-    console.log("🚀 ~ updateUserProfile ~ email:", email);
     // Check if the logged-in user is either the user themselves or an admin
     // if (email !== req.user.email && !admin && !manager) {
     //   return res
@@ -1238,7 +1164,6 @@ export const approveUserProfile = async (req, res) => {
     }
 
     const user = await updateUserByEmail(email, req.body, true);
-    console.log("🚀 ~ approveUserProfile ~ user:", user);
     if (!user) {
       return res.status(404).json({ message: "User not found" });
     }
@@ -1272,6 +1197,178 @@ export const deleteUserProfile = async (req, res) => {
     return res.status(500).json({ error: error.message });
   }
 };
+
+
+export const submitFinancialSurvey = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const { answers } = req.body; // We now receive the full answers object
+
+
+    // === Extract from your exact frontend state ===
+    const q1 = answers[1]; // occupation
+    const q2 = answers[2]; // annual income
+    const q3 = answers[3]; // source of funds (multiple)
+
+    // Validate required fields
+    if (!q1 || !q2 || !q3) {
+      res.status(400).json({ error: "All survey questions are required" });
+      return;
+    }
+
+    // === Occupation (Q1) ===
+    let occupation;
+    let occupationOther = null;
+
+    if (q1?.isOther === true) {
+      occupation = "other";
+      occupationOther = q1.text?.trim() || "No details provided";
+    } else {
+      const occMap = {
+        "Employee": "employee",
+        "회사원": "employee",
+        "Government employee": "employee",
+        "공무원": "employee",
+        "Self-employed / Freelancer": "self-employed",
+        "개인 사업자 / 프리랜서": "self-employed",
+        "Student": "student",
+        "학생": "student",
+        "Unemployed": "unemployed",
+        "무직": "unemployed",
+      };
+      occupation = occMap[q1] || "other";
+    }
+
+    // === Annual Income (Q2) ===
+    const incomeMap = {
+      "Below KRW 30,000,000": "below-30m",
+      "3,000만원 이하": "below-30m",
+      "KRW 30,000,000 – 50,000,000": "30m-50m",
+      "3,000만원 – 5,000만원": "30m-50m",
+      "KRW 50,000,000 – 100,000,000": "50m-100m",
+      "5,000만원 – 1억원": "50m-100m",
+      "Over KRW 100,000,000": "above-200m",
+      "1억원 이상": "above-200m",
+    };
+    const annualIncome = incomeMap[q2] || "above-200m";
+
+    // === Source of Funds (Q3) ===
+    const sourceOfFunds = [];
+    let sourceOfFundsOther = null;
+
+    const sourceMap = {
+      "Salary": "Salary",
+      "급여": "Salary",
+      "Business income": "Business income",
+      "사업 소득": "Business income",
+      "Investment income (stocks, crypto, etc.)": "Investment income (stocks, crypto, etc.)",
+      "투자 수익 (주식, 코인 등)": "Investment income (stocks, crypto, etc.)",
+      "Inheritance / Gift": "Inheritance / Gift",
+      "상속 / 증여" : "Inheritance / Gift",
+      "Real estate income": "Real estate income",
+      "부동산 수익": "Real estate income",
+      "Other (please specify)": "Other",
+      "기타 (직접 입력)": "Other",
+    };
+
+    // Loop through all keys in q3
+    for (const [key, value] of Object.entries(q3)) {
+      if (value === true && sourceMap[key]) {
+        const mapped = sourceMap[key];
+        if (mapped !== "Other") {
+          sourceOfFunds.push(mapped);
+        } else {
+          sourceOfFunds.push("Other");
+        }
+      }
+      // Capture custom "Other" text
+      if (key === "otherText" && typeof value === "string" && value.trim()) {
+        sourceOfFundsOther = value.trim();
+      }
+    }
+
+    // Final validation: at least one source
+    if (sourceOfFunds.length === 0) {
+      res.status(400).json({ error: "At least one source of funds must be selected" });
+      return;
+    }
+
+    // === Save to DB ===
+    const updatedUser = await userModel.findByIdAndUpdate(
+      userId,
+      {
+        $set: {
+          occupation,
+          occupationOther,
+          annualIncome,
+          sourceOfFunds,
+          sourceOfFundsOther,
+          financialProfileCompleted: true,
+          financialProfileCompletedAt: new Date(),
+        },
+      },
+      { new: true, runValidators: true }
+    );
+
+    if (!updatedUser) {
+      res.status(404).json({ error: "User not found" });
+      return;
+    }
+
+
+    res.status(200).json({
+      success: true,
+      message: "Financial profile updated successfully",
+      data: {
+        occupation: updatedUser.occupation,
+        annualIncome: updatedUser.annualIncome,
+        sourceOfFunds: updatedUser.sourceOfFunds,
+        sourceOfFundsOther: updatedUser.sourceOfFundsOther,
+        financialProfileCompleted: true,
+      },
+    });
+  } catch (error) {
+    console.log("submitFinancialSurvey ~ error:", error);
+    res.status(500).json({ error: error.message || "Server error" });
+  }
+};
+
+export const getSurveyStatus = async (req, res) => {
+  
+  try {
+    const {id} = req.user; // From your protect middleware
+    const userId = id; // From your protect middleware
+
+
+    const user = await userModel.findById(userId).select(
+      "financialProfileCompleted financialProfileCompletedAt"
+    );
+
+    if (!user) {
+      res.status(404).json({ error: "User not found" });
+      return;
+    }
+
+    // If never completed → return false + null
+    if (!user.financialProfileCompleted) {
+      return res.status(200).json({
+        financialProfileCompleted: false,
+        financialProfileCompletedAt: null,
+      });
+    }
+
+    // Completed → return true + date
+    res.status(200).json({
+      financialProfileCompleted: true,
+      financialProfileCompletedAt: user.financialProfileCompletedAt,
+    });
+  } catch (error) {
+    console.log("getSurveyStatus ~ error:", error.message);
+    res.status(500).json({ error: "Server error while checking survey status" });
+  }
+};
+
+
 
 // cloudinary.config({
 //   cloud_name: "dg9ikhw52",
