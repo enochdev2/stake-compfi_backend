@@ -5,6 +5,7 @@ import {
   modifyPoints,
   claimPoints,
   modifyUserPoints,
+  getTodayPoints,
 } from "../controllers/pointsController.js";
 import { authenticate, authorizeAdmin, authorizeAdminorManager } from "../middleware/autheticate.js";
 import { buySlot, getAllUserSlots, getSlots, getUserSlots, initSlot, updateSlot } from "../controllers/tokenSlotController.js";
@@ -23,6 +24,7 @@ router.put("/points/usermodify", authenticate, authorizeAdminorManager, modifyUs
 
 // Route for users to claim points (once per day)
 router.post("/points/claim", authenticate,  claimPoints);
+router.get("/points/claim/:currentBalance", authenticate,  getTodayPoints);
 
 // token slots routes
 

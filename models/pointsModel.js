@@ -9,7 +9,7 @@ const pointsSchema = new Schema(
       required: true,
     },
     points: {
-      type: Number, 
+      type: Number,
       default: 0,
     },
     totalPoints: {
@@ -21,21 +21,12 @@ const pointsSchema = new Schema(
       default: 0,
     },
     lastClaimed: {
-      type: Date,  // Timestamp of the last claim
+      type: Date, // Timestamp of the last claim
       required: true,
     },
-    CurrentDayClaimed: {
-      type: Boolean,
-      default: false, 
-    },  
-    PreviusDayOneClaimed: {
-      type: Boolean,
-      default: false, 
-    },
-    previosDayTwoClaimed: {
-      type: Boolean,
-      default: false, 
-    },
+    dailyPoints: { type: Number, default: 0 }, // Today's fixed points (0.2% of balance at 00:00 KST)
+    lastBalanceSnapshot: { type: Number, default: 0 }, // Balance used to calculate dailyPoints
+    lastSnapshotDate: { type: Date }, // Date when daily snapshot was taken (KST day)
   },
   { timestamps: true }
 );
