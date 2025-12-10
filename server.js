@@ -39,7 +39,7 @@ app.use(morgan("dev"));
 app.use(cors(corsOptions));
 app.use(bodyParse.json({ limit: "10mb" }));
 app.use(cookieParser());
-app.use(express.urlencoded({ extended: true })); // optional, good for forms
+// app.use(express.urlencoded({ extended: true })); // optional, good for forms
 // app.use(express.json());                    // ← this one!!
 
 // auto-imported routes
