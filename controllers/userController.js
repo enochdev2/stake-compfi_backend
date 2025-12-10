@@ -190,6 +190,7 @@ export const unlockAdminAccess = async (req, res) => {
 
   try {
     const user = await userModel.findById(id);
+    console.log("🚀 ~ unlockAdminAccess ~ user:", user)
 
     if (!user) {
       return res.status(404).json({ success: false, error: "User not found" });
@@ -213,7 +214,8 @@ export const unlockAdminAccess = async (req, res) => {
     // 4. Unlock admin access for 6 hours
     user.isAdminUnlocked = true;
     user.adminUnlockedAt = new Date();
-    await user.save();
+    // await user.save();
+    await user.save({ validateModifiedOnly: true });
 
     return res.status(200).json({
       success: true,
@@ -233,7 +235,7 @@ export const unlockAdminAccess = async (req, res) => {
         .json({ success: false, error: "Invalid or expired token" });
     }
 
-    return res.status(500).json({ success: false, error: "Server error" });
+    return res.status(500).json({ success: false, error: error.message });
   }
 };
 

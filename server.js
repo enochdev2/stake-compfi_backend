@@ -10,7 +10,7 @@ import uploadRoute from "./routes/upload.js";
 import userRouter from "./routes/userRouter.js";
 import pointsRouter from "./routes/ponitsRouter.js";
 import announcement from "./routes/announcementRouter.js";
-import { startCronJobs } from "./job.js";
+// import { startCronJobs } from "./job.js";
 
 const app = express();
 const server = http.createServer(app);
@@ -39,6 +39,8 @@ app.use(morgan("dev"));
 app.use(cors(corsOptions));
 app.use(bodyParse.json({ limit: "10mb" }));
 app.use(cookieParser());
+app.use(express.urlencoded({ extended: true })); // optional, good for forms
+// app.use(express.json());                    // ← this one!!
 
 // auto-imported routes
 
@@ -54,7 +56,6 @@ app.use("/api/v1/announcement", announcement);
 app.use("/api/v1/notification", notificationRouter);
 app.use("/api/v1/upload", uploadRoute);
 
-startCronJobs();
 
 
 const PORT = process.env.PORT || 3000;
