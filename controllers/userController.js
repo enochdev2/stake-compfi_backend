@@ -604,7 +604,8 @@ export const resetPassword = async (req, res) => {
 
     // Update the password (assuming your userModel schema auto-hashes it, e.g., via pre-save middleware with bcrypt)
     existingUser.password = newPassword;
-    await existingUser.save();
+    await existingUser.save({ validateModifiedOnly: true });
+    
 
     // Respond with success message (no sensitive data returned)
     res.status(200).json({ message: "Password reset successfully." });
