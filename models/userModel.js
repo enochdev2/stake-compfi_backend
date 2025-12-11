@@ -101,28 +101,54 @@ const userSchema = new Schema(
     },
 
     sourceOfFunds: {
-      type: [String], // Array of strings
+      type: [String],
       default: [],
       validate: {
         validator: function (arr) {
-          const validSources = [
+          const valid = [
             "Salary",
-            "급여",
             "Business income",
-            "사업 소득",
             "Investment income (stocks, crypto, etc.)",
-            "투자 수익 (주식, 코인 등)",
             "Inheritance / Gift",
-            "상속 / 증여",
             "Real estate income",
-            "부동산 수익",
             "Other",
+            // Korean ones (optional but harmless)
+            "급여",
+            "사업 소득",
+            "투자 수익 (주식, 코인 등)",
+            "상속 / 증여",
+            "부동산 수익",
             "기타 (직접 입력)",
           ];
-          return arr.every((item) => validSources.includes(item));
+          return arr.every((v) => valid.includes(v));
         },
         message: "Invalid source of funds selected",
       },
+    },
+
+    // sourceOfFunds: {
+      // type: [String], // Array of strings
+      // default: [],
+      // validate: {
+      //   validator: function (arr) {
+      //     const validSources = [
+      //       "Salary",
+      //       "급여",
+      //       "Business income",
+      //       "사업 소득",
+      //       "Investment income (stocks, crypto, etc.)",
+      //       "투자 수익 (주식, 코인 등)",
+      //       "Inheritance / Gift",
+      //       "상속 / 증여",
+      //       "Real estate income",
+      //       "부동산 수익",
+      //       "Other",
+      //       "기타 (직접 입력)",
+      //     ];
+      //     return arr.every((item) => validSources.includes(item));
+      //   },
+      //   message: "Invalid source of funds selected",
+      // },
       // validate: {
       //   validator: function (arr) {
       //     const validSources = [
@@ -136,7 +162,7 @@ const userSchema = new Schema(
       //   },
       //   message: "Invalid source of funds selected",
       // },
-    },
+    // },
     sourceOfFundsOther: { type: String, default: null },
 
     // Optional: Track when financial profile was completed

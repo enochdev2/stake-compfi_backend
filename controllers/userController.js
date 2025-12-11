@@ -107,7 +107,7 @@ export const createUserProfile = async (req, res) => {
       return;
     }
 
-     // Get user's IP address (works behind proxies too)
+    // Get user's IP address (works behind proxies too)
     const getIp = () => {
       // Common headers used by proxies (Cloudflare, Nginx, etc.)
       return (
@@ -130,7 +130,6 @@ export const createUserProfile = async (req, res) => {
 
     const existingUser = await getUserByEmail(email);
 
-
     if (existingUser) {
       res.status(400).json({ error: "User with this Email already exists." });
       return;
@@ -146,7 +145,7 @@ export const createUserProfile = async (req, res) => {
       referredByName: referredBy?.name || null,
       referredByEmail: referralEmail || referredBy?.email,
       img: image,
-      registration_ip: userIp,                    // IP saved here
+      registration_ip: userIp, // IP saved here
       // registration_date: new Date(),             // Optional: also save timestamp
     });
 
@@ -173,8 +172,6 @@ export const createUserProfile = async (req, res) => {
   }
 };
 
-
-
 // POST /api/admin/unlock
 export const unlockAdminAccess = async (req, res) => {
   const { password } = req.body;
@@ -190,7 +187,7 @@ export const unlockAdminAccess = async (req, res) => {
 
   try {
     const user = await userModel.findById(id);
-    console.log("🚀 ~ unlockAdminAccess ~ user:", user)
+    console.log("🚀 ~ unlockAdminAccess ~ user:", user);
 
     if (!user) {
       return res.status(404).json({ success: false, error: "User not found" });
@@ -246,7 +243,6 @@ export const checkUnlockAdminAccess = async (req, res) => {
 
     // Double-check (defense in depth)
     const unlockedAdmmin = await userModel.findById(id);
-    
 
     const isAuthorized = unlockedAdmmin.admin || unlockedAdmmin.manager;
     if (!unlockedAdmmin || !isAuthorized) {
@@ -271,7 +267,6 @@ export const checkUnlockAdminAccess = async (req, res) => {
     const unlockedTime = new Date(unlockedAdmmin.adminUnlockedAt);
     const now = new Date();
     const hoursSinceUnlock = (now - unlockedTime) / (1000 * 60 * 60);
-    
 
     if (hoursSinceUnlock > 6) {
       // Auto-expire
@@ -385,25 +380,23 @@ export const getReferralListByAdmin = async (req, res) => {
   }
 };
 
-
-
 export const getActiveReferral = async (req, res) => {
   try {
     // Step 1: Find all verified users who were referred by someone
     const referredUsers = await userModel
       .find({
         isVerified: true,
-        referredByEmail: {
+        referredBy: {
           $nin: [null, "", undefined], // removes null, undefined, and empty string
           $exists: true,
         },
       })
-      .select("referredByEmail")
+      .select("referredBy")
       .lean();
 
     // Step 2: Build a map: inviterEmail → inviterName (we'll resolve names later)
     const inviterEmailToName = {};
-    const emailSet = new Set(referredUsers.map(u => u.referredByEmail));
+    const emailSet = new Set(referredUsers.map((u) => u.referredBy));
 
     // Fetch names of all inviters in one query (efficient!)
     const inviters = await userModel
@@ -412,38 +405,38 @@ export const getActiveReferral = async (req, res) => {
       .lean();
 
     for (const inviter of inviters) {
-      inviterEmailToName[inviter.email] = inviter.name || inviter.email.split("@")[0];
+      inviterEmailToName[inviter.email] =
+        inviter.name || inviter.email.split("@")[0];
     }
 
     // Step 3: Count referrals per inviter
     const referralCount = {};
 
     for (const user of referredUsers) {
-      const inviterEmail = user.referredByEmail;
+      const inviterEmail = user.referredBy;
       const inviterName = inviterEmailToName[inviterEmail] || inviterEmail;
 
       referralCount[inviterEmail] = {
         inviter: inviterName,
-        count: (referralCount[inviterEmail]?.count || 0) + 1
+        count: (referralCount[inviterEmail]?.count || 0) + 1,
       };
     }
 
     // Step 4: Convert to array and sort by count (descending)
-    const activatedReferrals = Object.values(referralCount)
-      .sort((a, b) => b.count - a.count);
-
+    const activatedReferrals = Object.values(referralCount).sort(
+      (a, b) => b.count - a.count
+    );
 
     return res.status(200).json({
       success: true,
       count: activatedReferrals.length,
-      data: activatedReferrals
+      data: activatedReferrals,
     });
-
   } catch (error) {
     console.error("Error fetching active referrals:", error);
-    return res.status(500).json({ 
+    return res.status(500).json({
       success: false,
-      error: "Failed to fetch referral leaderboard" 
+      error: "Failed to fetch referral leaderboard",
     });
   }
 };
@@ -451,33 +444,40 @@ export const getActiveReferral = async (req, res) => {
 export const getLiveReferral = async (req, res) => {
   try {
     const liveReferrals = await userModel.aggregate([
-      { $match: { isVerified: true, referredByEmail: {
-          $nin: [null, "", undefined], // removes null, undefined, and empty string
-          $exists: true,
-        },} },
+      {
+        $match: {
+          isVerified: true,
+          referredBy: {
+            $nin: [null, "", undefined], // removes null, undefined, and empty string
+            $exists: true,
+          },
+        },
+      },
       { $sort: { createdAt: -1 } },
       {
         $lookup: {
           from: "users",
-          localField: "referredByEmail",
+          localField: "referredBy",
           foreignField: "email",
-          as: "inviter"
-        }
+          as: "inviter",
+        },
       },
       { $unwind: { path: "$inviter", preserveNullAndEmptyArrays: true } },
       {
         $project: {
-          time: { $dateToString: { format: "%Y-%m-%d/%H:%M:%S", date: "$createdAt" } },
-          inviter: { $ifNull: ["$inviter.name", "$referredByEmail"] },
-          invitee: { $ifNull: ["$name", "$email"] }
-        }
-      }
+          time: {
+            $dateToString: { format: "%Y-%m-%d/%H:%M:%S", date: "$createdAt" },
+          },
+          inviter: { $ifNull: ["$inviter.name", "$referredBy"] },
+          invitee: { $ifNull: ["$name", "$email"] },
+        },
+      },
     ]);
 
     return res.status(200).json({
       success: true,
       count: liveReferrals.length,
-      data: liveReferrals
+      data: liveReferrals,
     });
   } catch (error) {
     console.error(error);
@@ -931,7 +931,6 @@ export const getAllUsersXadminNmanager = async (req, res) => {
   }
 };
 
-
 export const getAllManagersReferral = async (req, res) => {
   const email = req.user.email;
   try {
@@ -987,7 +986,6 @@ export const getManagersReferral = async (req, res) => {
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit);
-
 
     const total = await userModel.countDocuments(filter); // CHANGED: Count with filter
 
@@ -1200,12 +1198,10 @@ export const deleteUserProfile = async (req, res) => {
   }
 };
 
-
 export const submitFinancialSurvey = async (req, res) => {
   try {
     const userId = req.user.id;
     const { answers } = req.body; // We now receive the full answers object
-
 
     // === Extract from your exact frontend state ===
     const q1 = answers[1]; // occupation
@@ -1227,16 +1223,16 @@ export const submitFinancialSurvey = async (req, res) => {
       occupationOther = q1.text?.trim() || "No details provided";
     } else {
       const occMap = {
-        "Employee": "employee",
-        "회사원": "employee",
+        Employee: "employee",
+        회사원: "employee",
         "Government employee": "employee",
-        "공무원": "employee",
+        공무원: "employee",
         "Self-employed / Freelancer": "self-employed",
         "개인 사업자 / 프리랜서": "self-employed",
-        "Student": "student",
-        "학생": "student",
-        "Unemployed": "unemployed",
-        "무직": "unemployed",
+        Student: "student",
+        학생: "student",
+        Unemployed: "unemployed",
+        무직: "unemployed",
       };
       occupation = occMap[q1] || "other";
     }
@@ -1254,36 +1250,40 @@ export const submitFinancialSurvey = async (req, res) => {
     };
     const annualIncome = incomeMap[q2] || "above-200m";
 
-    // === Source of Funds (Q3) ===
+    // === Source of Funds (Q3) – FIXED VERSION ===
     const sourceOfFunds = [];
     let sourceOfFundsOther = null;
 
     const sourceMap = {
-      "Salary": "Salary",
-      "급여": "Salary",
+      // English → canonical value
+      Salary: "Salary",
       "Business income": "Business income",
-      "사업 소득": "Business income",
-      "Investment income (stocks, crypto, etc.)": "Investment income (stocks, crypto, etc.)",
-      "투자 수익 (주식, 코인 등)": "Investment income (stocks, crypto, etc.)",
+      "Investment income (stocks, crypto, etc.)":
+        "Investment income (stocks, crypto, etc.)",
       "Inheritance / Gift": "Inheritance / Gift",
-      "상속 / 증여" : "Inheritance / Gift",
       "Real estate income": "Real estate income",
-      "부동산 수익": "Real estate income",
       "Other (please specify)": "Other",
+
+      // Korean → same canonical value
+      급여: "Salary",
+      "사업 소득": "Business income",
+      "투자 수익 (주식, 코인 등)": "Investment income (stocks, crypto, etc.)",
+      "상속 / 증여": "Inheritance / Gift",
+      "부동산 수익": "Real estate income",
       "기타 (직접 입력)": "Other",
     };
 
     // Loop through all keys in q3
-    for (const [key, value] of Object.entries(q3)) {
+    for (const [key, value] of Object.entries(q3 || {})) {
       if (value === true && sourceMap[key]) {
-        const mapped = sourceMap[key];
-        if (mapped !== "Other") {
-          sourceOfFunds.push(mapped);
-        } else {
+        const canonical = sourceMap[key];
+        if (canonical === "Other") {
           sourceOfFunds.push("Other");
+        } else {
+          sourceOfFunds.push(canonical);
         }
       }
-      // Capture custom "Other" text
+
       if (key === "otherText" && typeof value === "string" && value.trim()) {
         sourceOfFundsOther = value.trim();
       }
@@ -1291,7 +1291,9 @@ export const submitFinancialSurvey = async (req, res) => {
 
     // Final validation: at least one source
     if (sourceOfFunds.length === 0) {
-      res.status(400).json({ error: "At least one source of funds must be selected" });
+      res
+        .status(400)
+        .json({ error: "At least one source of funds must be selected" });
       return;
     }
 
@@ -1317,7 +1319,6 @@ export const submitFinancialSurvey = async (req, res) => {
       return;
     }
 
-
     res.status(200).json({
       success: true,
       message: "Financial profile updated successfully",
@@ -1336,15 +1337,13 @@ export const submitFinancialSurvey = async (req, res) => {
 };
 
 export const getSurveyStatus = async (req, res) => {
-  
   try {
-    const {id} = req.user; // From your protect middleware
+    const { id } = req.user; // From your protect middleware
     const userId = id; // From your protect middleware
 
-
-    const user = await userModel.findById(userId).select(
-      "financialProfileCompleted financialProfileCompletedAt"
-    );
+    const user = await userModel
+      .findById(userId)
+      .select("financialProfileCompleted financialProfileCompletedAt");
 
     if (!user) {
       res.status(404).json({ error: "User not found" });
@@ -1366,11 +1365,11 @@ export const getSurveyStatus = async (req, res) => {
     });
   } catch (error) {
     console.log("getSurveyStatus ~ error:", error.message);
-    res.status(500).json({ error: "Server error while checking survey status" });
+    res
+      .status(500)
+      .json({ error: "Server error while checking survey status" });
   }
 };
-
-
 
 // cloudinary.config({
 //   cloud_name: "dg9ikhw52",
