@@ -1152,6 +1152,39 @@ export const updateUserProfile = async (req, res) => {
   }
 };
 
+export const updateUserWallet = async (req, res) => {
+  console.log("🚀 ~ updateUserWallet ~ req.body.main_wallet_address:", req.body.main_wallet_address)
+  console.log("🚀 ~ updateUserWallet ~ req.body.reward_wallet_address:", req.body.reward_wallet_address)
+  try {
+    const { email } = req.params; // Get nickname from request params
+    const nick = req.user.email;
+
+    if (email !== nick ) {
+      console.log(`🚀 ~ updateUserProfile ~ "You do not have permission to update this profile":`, "You do not have permission to update this profile")
+      return res
+        .status(403)
+        .json({ error: "You do not have permission to update this profile" });
+    }
+
+    // Proceed with updating the user profile
+    const user = await userModel.findOne({ email });
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    user.main_wallet_address = req.body.main_wallet_address
+    user.reward_wallet_address = req.body.reward_wallet_address
+    await user.save({ validateModifiedOnly: true });
+
+
+    const { password: _, ...userData } = user.toObject();
+    res.status(200).json(userData);
+  } catch (error) {
+    console.log("🚀 ~ updateUserProfile ~ error:", error.message);
+    return res.status(400).json({ error: error.message });
+  }
+};
+
 export const approveUserProfile = async (req, res) => {
   try {
     const { email } = req.params;

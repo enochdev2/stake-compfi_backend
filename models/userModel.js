@@ -29,7 +29,17 @@ const userSchema = new Schema(
     },
     telegramId: {
       type: String,
-      required: true,
+      required: false,
+    },
+
+    main_wallet_address: {
+      type: String,
+      required: false,
+    },
+
+    reward_wallet_address: {
+      type: String,
+      required: false,
     },
 
     // Admin & access control fields
@@ -127,41 +137,41 @@ const userSchema = new Schema(
     },
 
     // sourceOfFunds: {
-      // type: [String], // Array of strings
-      // default: [],
-      // validate: {
-      //   validator: function (arr) {
-      //     const validSources = [
-      //       "Salary",
-      //       "급여",
-      //       "Business income",
-      //       "사업 소득",
-      //       "Investment income (stocks, crypto, etc.)",
-      //       "투자 수익 (주식, 코인 등)",
-      //       "Inheritance / Gift",
-      //       "상속 / 증여",
-      //       "Real estate income",
-      //       "부동산 수익",
-      //       "Other",
-      //       "기타 (직접 입력)",
-      //     ];
-      //     return arr.every((item) => validSources.includes(item));
-      //   },
-      //   message: "Invalid source of funds selected",
-      // },
-      // validate: {
-      //   validator: function (arr) {
-      //     const validSources = [
-      //       "Salary",
-      //       "Investment income (stocks, crypto, etc.)",
-      //       "Business income",
-      //       "Inheritance",
-      //       "Other",
-      //     ];
-      //     return arr.every((item) => validSources.includes(item));
-      //   },
-      //   message: "Invalid source of funds selected",
-      // },
+    // type: [String], // Array of strings
+    // default: [],
+    // validate: {
+    //   validator: function (arr) {
+    //     const validSources = [
+    //       "Salary",
+    //       "급여",
+    //       "Business income",
+    //       "사업 소득",
+    //       "Investment income (stocks, crypto, etc.)",
+    //       "투자 수익 (주식, 코인 등)",
+    //       "Inheritance / Gift",
+    //       "상속 / 증여",
+    //       "Real estate income",
+    //       "부동산 수익",
+    //       "Other",
+    //       "기타 (직접 입력)",
+    //     ];
+    //     return arr.every((item) => validSources.includes(item));
+    //   },
+    //   message: "Invalid source of funds selected",
+    // },
+    // validate: {
+    //   validator: function (arr) {
+    //     const validSources = [
+    //       "Salary",
+    //       "Investment income (stocks, crypto, etc.)",
+    //       "Business income",
+    //       "Inheritance",
+    //       "Other",
+    //     ];
+    //     return arr.every((item) => validSources.includes(item));
+    //   },
+    //   message: "Invalid source of funds selected",
+    // },
     // },
     sourceOfFundsOther: { type: String, default: null },
 
@@ -218,4 +228,7 @@ export const deleteUserByEmail = (email) =>
   userModel.findOneAndDelete({ email });
 
 export const updateUserByEmail = (email, values, newOption = true) =>
-  userModel.findOneAndUpdate({ email }, values, { new: newOption });
+  userModel.findOneAndUpdate({ email }, values, {
+    new: newOption,
+    runValidators: false,
+  });
