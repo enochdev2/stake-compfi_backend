@@ -99,7 +99,7 @@ export const createUserProfile = async (req, res) => {
       referralEmail,
     } = req.body;
 
-    if (!email || !password || !phone || !name || !telegramId || !image) {
+    if (!email || !password || !phone || !name || !image) {
       res.status(400).json({
         error:
           "Email, password, phone, name, image and telegramId are required",
